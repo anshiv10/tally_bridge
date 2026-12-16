@@ -1,0 +1,71 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"tbhead1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Tally Sync</b></span>\", \"col\": 12}}, {\"id\": \"tbsc0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tally Settings\", \"col\": 3}}, {\"id\": \"tbsc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tally Sync Log\", \"col\": 3}}, {\"id\": \"tbsc2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales Invoice\", \"col\": 3}}, {\"id\": \"tbsc3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Payment Entry\", \"col\": 3}}, {\"id\": \"tbhead2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Working Hours</b></span>\", \"col\": 12}}, {\"id\": \"tbsd0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Work Session\", \"col\": 3}}, {\"id\": \"tbsd3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Activity Tracking Settings\", \"col\": 3}}]",
+ "creation": "2026-12-16 12:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "accounting",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Tally Integration",
+ "links": [],
+ "modified": "2026-12-16 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Tally Bridge",
+ "name": "Tally Integration",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 30.0,
+ "shortcuts": [
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Tally Settings",
+   "link_to": "Tally Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "",
+   "label": "Tally Sync Log",
+   "link_to": "Tally Sync Log",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Sales Invoice",
+   "link_to": "Sales Invoice",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Payment Entry",
+   "link_to": "Payment Entry",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "",
+   "label": "Work Session",
+   "link_to": "Work Session",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Activity Tracking Settings",
+   "link_to": "Activity Tracking Settings",
+   "type": "DocType"
+  }
+ ],
+ "title": "Tally Integration"
+}

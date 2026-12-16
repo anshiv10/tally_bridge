@@ -1,0 +1,74 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-16 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "ping_minutes",
+  "idle_minutes",
+  "day_end_time"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable automatic working hours",
+   "default": "1"
+  },
+  {
+   "fieldname": "ping_minutes",
+   "fieldtype": "Int",
+   "label": "Activity ping every (minutes)",
+   "default": "5",
+   "description": "Sent only after real mouse or keyboard use. Use 1 for a live demo."
+  },
+  {
+   "fieldname": "idle_minutes",
+   "fieldtype": "Int",
+   "label": "Mark OUT after idle (minutes)",
+   "default": "30",
+   "description": "OUT time = last activity, not the time of the check. Use 2 for a live demo."
+  },
+  {
+   "fieldname": "day_end_time",
+   "fieldtype": "Time",
+   "label": "Day-end safety close at",
+   "default": "23:55:00"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-12-16 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Tally Bridge",
+ "name": "Activity Tracking Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "share": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}
