@@ -1,5 +1,6 @@
 """Buttons."""
 import json
+import re
 
 import frappe
 from frappe.utils import cint
@@ -76,7 +77,32 @@ def suggest_mapping(company):
     add(c.default_income_account, "Sales", "Sales Accounts")
     add(c.round_off_account, "Round Off", "Indirect Expenses")
     add(c.default_cash_account, "Cash", "Cash-in-Hand")
+    for account, ledger in _gst_ledgers(company):
+        add(account, ledger, "Duties & Taxes")
     return rows
+
+
+def _gst_ledgers(company):
+    """GST accounts of ERPNext next to the GST ledgers Tally has. Only clear cases; needs Tally to have been read once."""
+    if not frappe.db.exists("DocType", "GST Account") or not frappe.db.exists("Tally Connection", company):
+        return []
+    ledgers = [r.tally_name for r in frappe.get_all("Tally Link", filters={"connection": company, "kind": "Ledger"},
+                                                    fields=["tally_name", "tally_parent"], limit_page_length=0)
+               if "Duties & Taxes" in registry.chain(company, r.tally_parent)]
+    side = {"Output": re.compile(r"output|o/p|sales?\b|payable", re.I), "Input": re.compile(r"input|i/p|purchases?\b|itc|receivable|credit", re.I)}
+    other = re.compile(r"rcm|reverse|courier|freight|cess", re.I)
+    out = []
+    for kind in ("Output", "Input"):
+        row = frappe.db.get_value("GST Account", {"parent": "GST Settings", "company": company, "account_type": kind},
+                                  ["cgst_account", "sgst_account", "igst_account"], as_dict=True) or {}
+        for head in ("cgst", "sgst", "igst"):
+            found = [n for n in ledgers if head in n.lower() and not other.search(n)]
+            exact = [n for n in found if side[kind].search(n)]
+            plain = [n for n in found if not side["Output"].search(n) and not side["Input"].search(n)]
+            pick = exact if len(exact) == 1 else plain if not exact and len(plain) == 1 else []
+            if row.get(head + "_account") and pick:
+                out.append((row[head + "_account"], pick[0]))
+    return out
 
 
 @frappe.whitelist(methods=["POST"])
@@ -128,13 +154,13 @@ def retry(log_name, force=0):
         frappe.throw("Start the Tally Run again for opening balances.")
     if force and log.action == "Alter":
         frappe.throw("Change the ERPNext document yourself; a submitted document is never overwritten.")
-    frappe.flags.in_tally_sync = frappe.flags.mute_emails = True
+    frappe.flags.in_tally_sync = frappe.flags.in_tally_import = frappe.flags.mute_emails = True
     try:
         run = frappe.get_doc("Tally Run", log.run) if log.run else frappe.new_doc("Tally Run")
         run.action = "Run"  # in memory only: a single entry can be repeated after a test as well
         return engine.apply_log(conn, run, log.name, force=force)
     finally:
-        frappe.flags.in_tally_sync = frappe.flags.mute_emails = False
+        frappe.flags.in_tally_sync = frappe.flags.in_tally_import = frappe.flags.mute_emails = False
 
 
 @frappe.whitelist(methods=["POST"])

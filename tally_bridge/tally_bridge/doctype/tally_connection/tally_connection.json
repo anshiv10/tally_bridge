@@ -34,6 +34,7 @@
   "cb4",
   "erp_item_group",
   "service_item",
+  "expense_bills",
   "new_items_are_stock",
   "cost_center",
   "sec_map",
@@ -240,6 +241,14 @@
    "label": "Item for bills without items",
    "options": "Item",
    "description": "A non-stock item. Used when a Tally invoice has only ledger lines."
+  },
+  {
+   "fieldname": "expense_bills",
+   "fieldtype": "Select",
+   "label": "Purchase bills without items",
+   "options": "Purchase Invoice\nJournal Entry",
+   "description": "Journal Entry: for rent, courier and other expenses, when purchase invoices are kept for medicines or goods only",
+   "default": "Purchase Invoice"
   },
   {
    "fieldname": "new_items_are_stock",

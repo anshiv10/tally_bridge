@@ -41,7 +41,7 @@ ERPNext (same network)  ------------------ Direct mode -------------------------
 
 ### 2. ERPNext
 1. Install the app, then create a **Tally Connection** for the company. Save.
-2. **Setup > Suggest Mapping**, correct the Tally ledger names, save. Tick *Not kept in Tally* for internal stock accounts.
+2. **Setup > Suggest Mapping**, correct the Tally ledger names, save. Use it again after the first *Match only*: it then also suggests the GST ledgers. Tick *Not kept in Tally* for internal stock accounts.
 3. Tick **Enabled**, save.
 
 ### 3. Connector (when ERPNext is on Frappe Cloud)
@@ -57,6 +57,12 @@ The connector only makes outgoing HTTPS calls. Do not open or forward port 9000 
 3. **Test** the data you want, correct what failed, repeat until clean.
 4. Back up both systems. **Run for real** for one month. Check the report. Then the rest.
 5. Only then set directions to *Automatic*.
+
+## Together with taal_inventory
+- Drafts from Tally are created even when the medicine has no stock today. Submitting one moves stock and needs a batch, as for any invoice.
+- Set *Purchase bills without items* to **Journal Entry**: purchase invoices there accept only items that have a Pharmacy Item.
+- Medicine purchases come in as drafts without batch and expiry; fill those in before submitting.
+- Stock alerts stay silent while a run is working.
 
 ## Rules the app keeps
 

@@ -240,6 +240,43 @@ class TestSync(unittest.TestCase):
         self.assertFalse([x.message for x in self.logs(r) if x.status == "Failed"])
         self.assertEqual(frappe.db.get_value("Sales Invoice", {"company": CO}, ["grand_total", "total_taxes_and_charges"]), (200.0, 0.0))
 
+    def test_12_gst_mapping_is_suggested_and_shared_ledgers_work(self):
+        """Tally companies often keep one CGST and one SGST ledger for both sales and purchases."""
+        self.seed()
+        for n in ("CGST", "SGST"):
+            self.t.add("Ledger", n, "Duties & Taxes")
+        for n in (SGST, CGST, "Input SGST", "Input CGST"):
+            del self.t.masters["Ledger"][n.lower()]
+        c = frappe.get_doc("Tally Connection", CO)
+        c.set("ledger_mapping", [r for r in c.ledger_mapping if "Tax" not in r.account])
+        c.save()
+        self.run_("Match")
+        rows = {r["account"]: r["tally_ledger"] for r in actions.suggest_mapping(CO)}
+        self.assertEqual((rows[f"Output Tax CGST - {ABBR}"], rows[f"Input Tax SGST - {ABBR}"], rows[f"Output Tax IGST - {ABBR}"]), ("CGST", "SGST", IGST))
+        c = frappe.get_doc("Tally Connection", CO)
+        have = {r.account for r in c.ledger_mapping}
+        for a, ledger in rows.items():
+            if ledger and a not in have:
+                c.append("ledger_mapping", {"account": a, "tally_ledger": ledger})
+        c.save()
+        self.t.add_voucher("Sales", "S1", "20260410", "TB Asha", [("TB Asha", 105.0), ("CGST", -2.5), ("SGST", -2.5)], [("TB Lavir 150", 1, "Nos", -100.0, SALES)],
+                           state="Maharashtra")
+        self.t.add_voucher("Purchase", "P1", "20260411", "TB Hetero", [("TB Hetero", -105.0), ("CGST", 2.5), ("SGST", 2.5)],
+                           [("TB Lavir 150", 1, "Nos", 100.0, "Purchase")], reference="H1")
+        r = self.run_("Run")
+        self.assertFalse([x.message for x in self.logs(r) if x.status == "Failed"])
+        self.assertIn(f"Input Tax CGST - {ABBR}", frappe.get_all("Purchase Taxes and Charges", filters={"parenttype": "Purchase Invoice", "base_tax_amount": 2.5}, pluck="account_head"))
+
+    def test_13_expense_bill_as_journal(self):
+        self.seed()
+        self.t.add_voucher("Purchase", "P9", "20260411", "TB Hetero", [("TB Hetero", -118.0), ("TB Office Rent", 100.0), ("Input SGST", 9.0), ("Input CGST", 9.0)])
+        frappe.db.set_value("Tally Connection", CO, "expense_bills", "Journal Entry")
+        r = self.run_("Run")
+        self.assertFalse([x.message for x in self.logs(r) if x.status == "Failed"])
+        self.assertEqual(frappe.db.get_value("Journal Entry", {"company": CO}, "total_debit"), 118.0)
+        self.run_("Run")
+        self.assertEqual(frappe.db.count("Journal Entry", {"company": CO}), 1)
+
     def test_03_existing_entries_are_linked_not_copied(self):
         self.seed()
         self.si()  # so the customer exists

@@ -24,6 +24,7 @@ class NeedsReview(TallyError):
 
 def _save(doc, submit=False):
     doc.flags.ignore_permissions = True
+    doc.flags.skip_pharmacy_stock = True  # taal_inventory: a draft from Tally does not need stock today; submitting does
     doc.flags.tally_import = True  # other apps' scripts can test this flag
     doc.flags.legacy_import = True  # textile_erp then leaves the taxes exactly as Tally has them
     doc.insert() if doc.is_new() else doc.save()
@@ -421,7 +422,9 @@ def build_invoice(conn, base_type, o, allowed, doc=None):
         amount = flt(s * line["amount"], 2)
         if not amount:
             continue
-        account = resolve_account(conn, line["ledger"])
+        # one Tally ledger (say 'CGST') may serve sales and purchases: take the account that fits this side
+        account = next((r.account for r in conn.ledger_mapping if r.account in gst_accounts and
+                        registry.norm(r.tally_ledger) == registry.norm(line["ledger"])), None) or resolve_account(conn, line["ledger"])
         tax = {"charge_type": "Actual", "account_head": account, "description": line["ledger"], "tax_amount": amount}
         if not selling:
             tax.update(category="Total", add_deduct_tax="Add")
@@ -631,7 +634,9 @@ def create_voucher(conn, base_type, o, allowed, submit=False, existing=None):
     if not o["lines"]:
         raise TallyError("Tally sent no ledger lines for this voucher.")
     doc = None
-    if base_type in VOUCHER_DOCTYPE:
+    if base_type in ("Purchase", "Debit Note") and not o["items"] and conn.expense_bills == "Journal Entry":
+        doc = build_journal(conn, base_type, o, allowed)
+    elif base_type in VOUCHER_DOCTYPE:
         doc = build_invoice(conn, base_type, o, allowed, existing)
     elif base_type in ("Receipt", "Payment", "Contra"):
         doc = build_payment(conn, base_type, o, allowed)
@@ -640,6 +645,7 @@ def create_voucher(conn, base_type, o, allowed, submit=False, existing=None):
     _verify(doc, o)
     if submit:
         doc.flags.ignore_permissions = True
+        doc.flags.skip_pharmacy_stock = False  # stock moves exactly as for any other submitted invoice
         doc.submit()
     return doc
 

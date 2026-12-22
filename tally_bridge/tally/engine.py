@@ -149,7 +149,7 @@ def handle_answer(name):
     req = frappe.get_doc("Tally Request", name)
     if req.status != "Answered":
         return
-    frappe.flags.in_tally_sync = True
+    frappe.flags.in_tally_sync = frappe.flags.in_tally_import = True
     frappe.flags.tally_groups = {}
     try:
         conn = frappe.get_doc("Tally Connection", req.connection)
@@ -164,7 +164,7 @@ def handle_answer(name):
         give_up(name, str(e) or e.__class__.__name__)
         frappe.db.commit()
     finally:
-        frappe.flags.in_tally_sync = False
+        frappe.flags.in_tally_sync = frappe.flags.in_tally_import = False
 
 
 def give_up(name, error):
@@ -435,7 +435,7 @@ def apply_run(run_name):
         return
     conn = frappe.get_doc("Tally Connection", run.connection)
     start = time.time()
-    frappe.flags.in_tally_sync = True
+    frappe.flags.in_tally_sync = frappe.flags.in_tally_import = True
     frappe.flags.mute_emails = True
     frappe.flags.tally_groups = {}
     try:
@@ -455,7 +455,7 @@ def apply_run(run_name):
             apply_opening(conn, run)
         finish_run(run.name)
     finally:
-        frappe.flags.in_tally_sync = False
+        frappe.flags.in_tally_sync = frappe.flags.in_tally_import = False
         frappe.flags.mute_emails = False
 
 

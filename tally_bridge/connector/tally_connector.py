@@ -22,7 +22,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 HOME = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join(HOME, "tally_connector.json")
 log = logging.getLogger("tally")
