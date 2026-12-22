@@ -40,7 +40,9 @@ class Queue:
 
 
 def make(dt, submit=False, **kw):
-    d = frappe.get_doc({"doctype": dt, **kw}).insert(ignore_permissions=True)
+    d = frappe.get_doc({"doctype": dt, **kw})
+    d.flags.legacy_import = True  # textile_erp, when installed, must not add GST to these plain test invoices
+    d.insert(ignore_permissions=True)
     if submit:
         d.submit()
     return d
@@ -230,6 +232,13 @@ class TestSync(unittest.TestCase):
         inv.reload()
         self.assertEqual((inv.docstatus, inv.grand_total), (1, total))
         self.assertEqual((inv.items[0].cgst_rate, inv.items[0].cgst_amount), (2.5, 30.86))
+
+    def test_11_sale_without_gst_stays_without_gst(self):
+        self.seed()
+        self.t.add_voucher("Sales", "INV/N", "20260410", "TB Asha", [("TB Asha", 200.0), (SALES, -200.0)], state="Maharashtra")
+        r = self.run_("Run")
+        self.assertFalse([x.message for x in self.logs(r) if x.status == "Failed"])
+        self.assertEqual(frappe.db.get_value("Sales Invoice", {"company": CO}, ["grand_total", "total_taxes_and_charges"]), (200.0, 0.0))
 
     def test_03_existing_entries_are_linked_not_copied(self):
         self.seed()

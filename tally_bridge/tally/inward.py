@@ -25,6 +25,7 @@ class NeedsReview(TallyError):
 def _save(doc, submit=False):
     doc.flags.ignore_permissions = True
     doc.flags.tally_import = True  # other apps' scripts can test this flag
+    doc.flags.legacy_import = True  # textile_erp then leaves the taxes exactly as Tally has them
     doc.insert() if doc.is_new() else doc.save()
     if submit:
         doc.submit()
