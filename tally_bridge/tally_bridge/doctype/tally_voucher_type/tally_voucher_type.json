@@ -1,0 +1,47 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 02:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "tally_voucher_type",
+  "base_type",
+  "use_for_sending"
+ ],
+ "fields": [
+  {
+   "fieldname": "tally_voucher_type",
+   "fieldtype": "Data",
+   "label": "Voucher Type in Tally",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "base_type",
+   "fieldtype": "Select",
+   "label": "Works like",
+   "options": "Sales\nCredit Note\nPurchase\nDebit Note\nReceipt\nPayment\nContra\nJournal\nNot used",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "use_for_sending",
+   "fieldtype": "Check",
+   "label": "Use when sending",
+   "in_list_view": 1,
+   "description": "If Tally has several types of the same kind, tick the one ERPNext should use"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-22 02:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Tally Bridge",
+ "name": "Tally Voucher Type",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1
+}

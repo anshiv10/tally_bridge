@@ -15,7 +15,7 @@
    "fieldname": "enabled",
    "fieldtype": "Check",
    "label": "Enable automatic working hours",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "ping_minutes",

@@ -1,45 +1,41 @@
 app_name = "tally_bridge"
 app_title = "Tally Bridge"
 app_publisher = "Anshiv Dixit"
-app_description = "Sync ERPNext accounting entries to TallyPrime and record employee working hours automatically"
+app_description = "Two-way sync and migration between ERPNext and TallyPrime"
 app_email = "anshivdixit@example.com"
 app_license = "mit"
 required_apps = ["erpnext"]
 
-# Activity ping for automatic working hours (loads on every desk page)
+# Activity ping for automatic working hours (does nothing until Activity Tracking Settings is enabled)
 app_include_js = "/assets/tally_bridge/js/activity_tracker.js"
 
-# "Tally" buttons on the documents that sync
-doctype_js = {
-    "Sales Invoice": "public/js/tally_buttons.js",
-    "Purchase Invoice": "public/js/tally_buttons.js",
-    "Payment Entry": "public/js/tally_buttons.js",
-    "Journal Entry": "public/js/tally_buttons.js",
-}
+doctype_js = {dt: "public/js/tally_buttons.js" for dt in ("Sales Invoice", "Purchase Invoice", "Payment Entry", "Journal Entry")}
 
 after_install = "tally_bridge.install.after_install"
 after_migrate = "tally_bridge.install.after_install"
 
-_sync = {
-    "on_submit": "tally_bridge.tally.sync.on_submit",
-    "on_cancel": "tally_bridge.tally.sync.on_cancel",
-}
+_E = "tally_bridge.tally.events."
+_voucher = {"on_submit": _E + "on_submit", "on_cancel": _E + "on_cancel", "on_trash": _E + "on_trash"}
+_master = {"on_update": _E + "on_master_update", "on_trash": _E + "on_trash"}
 doc_events = {
-    "Sales Invoice": _sync,
-    "Purchase Invoice": _sync,
-    "Payment Entry": _sync,
-    "Journal Entry": _sync,
+    **{dt: _voucher for dt in ("Sales Invoice", "Purchase Invoice", "Payment Entry", "Journal Entry")},
+    **{dt: _master for dt in ("Customer", "Supplier", "Item", "Account", "Cost Center", "Warehouse", "Item Group", "UOM")},
 }
 
-# Login / logout create Employee Checkin IN / OUT
+for _dt in ("Sales Invoice", "Purchase Invoice"):
+    doc_events[_dt] = {**_voucher, "before_validate": _E + "keep_tally_gst"}
+
+# The link records are bookkeeping of this app; they must never stop anyone from deleting or cancelling
+ignore_links_on_delete = ["Tally Link", "Tally Sync Log", "Tally Request"]
+auto_cancel_exempted_doctypes = ["Tally Link", "Tally Sync Log"]
+
 on_session_creation = "tally_bridge.work_hours.on_login"
 on_logout = "tally_bridge.work_hours.on_logout"
 
 scheduler_events = {
     "cron": {
-        # send anything still waiting for Tally (e.g. Tally was closed)
-        "*/2 * * * *": ["tally_bridge.tally.sync.process_pending"],
-        # close idle sessions and run the day-end safety close
+        "*/2 * * * *": ["tally_bridge.tally.engine.tick"],
         "* * * * *": ["tally_bridge.work_hours.close_idle_sessions"],
-    }
+    },
+    "daily_long": ["tally_bridge.tally.engine.cleanup"],
 }

@@ -1,0 +1,418 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 02:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "enabled",
+  "cb1",
+  "tally_company",
+  "sync_from_date",
+  "sec_conn",
+  "mode",
+  "tally_url",
+  "connector_user",
+  "cb2",
+  "timeout",
+  "education_mode",
+  "sec_rules",
+  "rules",
+  "sec_out",
+  "invoice_format",
+  "customer_group",
+  "supplier_group",
+  "cb3",
+  "create_missing_parties",
+  "tally_is_empty",
+  "sec_in",
+  "erp_customer_group",
+  "erp_territory",
+  "erp_supplier_group",
+  "cash_customer",
+  "cb4",
+  "erp_item_group",
+  "service_item",
+  "new_items_are_stock",
+  "cost_center",
+  "sec_map",
+  "ledger_mapping",
+  "sec_vt",
+  "voucher_types",
+  "sec_state",
+  "last_seen",
+  "connector_seen",
+  "connector_version",
+  "last_error",
+  "cb5",
+  "masters_read_on",
+  "matched_on",
+  "matched_from",
+  "matched_upto",
+  "master_cursor",
+  "voucher_cursor",
+  "tally_books_from",
+  "tally_guid"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "ERPNext Company",
+   "options": "Company",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "in_list_view": 1,
+   "description": "Master switch. When off, nothing is read or sent.",
+   "default": "0"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tally_company",
+   "fieldtype": "Data",
+   "label": "Company Name in Tally",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Exactly as shown in TallyPrime"
+  },
+  {
+   "fieldname": "sync_from_date",
+   "fieldtype": "Date",
+   "label": "Start Date",
+   "reqd": 1,
+   "description": "Transactions before this date are never read or sent"
+  },
+  {
+   "fieldname": "sec_conn",
+   "fieldtype": "Section Break",
+   "label": "How ERPNext reaches Tally"
+  },
+  {
+   "fieldname": "mode",
+   "fieldtype": "Select",
+   "label": "Mode",
+   "options": "Connector\nDirect",
+   "reqd": 1,
+   "description": "Connector: for ERPNext on Frappe Cloud or any other server. A small program on the Tally computer connects outwards to ERPNext. Direct: only when ERPNext and Tally are on the same network.",
+   "default": "Connector"
+  },
+  {
+   "fieldname": "tally_url",
+   "fieldtype": "Data",
+   "label": "Tally URL",
+   "default": "http://127.0.0.1:9000",
+   "depends_on": "eval:doc.mode=='Direct'"
+  },
+  {
+   "fieldname": "connector_user",
+   "fieldtype": "Link",
+   "label": "Connector User",
+   "options": "User",
+   "description": "Has only the Tally Connector role. The connector signs in with this user's API key.",
+   "depends_on": "eval:doc.mode=='Connector'"
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "timeout",
+   "fieldtype": "Int",
+   "label": "Wait for Tally (seconds)",
+   "default": "60"
+  },
+  {
+   "fieldname": "education_mode",
+   "fieldtype": "Check",
+   "label": "Tally is in Education Mode",
+   "description": "Education Mode accepts only the 1st, 2nd and 31st. Every voucher sent is dated the 1st of its month. For testing only.",
+   "default": "0"
+  },
+  {
+   "fieldname": "sec_rules",
+   "fieldtype": "Section Break",
+   "label": "What to sync",
+   "description": "You decide per data type. Nothing moves until a direction is chosen here or a Tally Run is started."
+  },
+  {
+   "fieldname": "rules",
+   "fieldtype": "Table",
+   "options": "Tally Sync Rule"
+  },
+  {
+   "fieldname": "sec_out",
+   "fieldtype": "Section Break",
+   "label": "When sending to Tally",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "invoice_format",
+   "fieldtype": "Select",
+   "label": "Invoices are sent",
+   "options": "With items\nAccounts only",
+   "description": "With items: Tally shows medicine, quantity and rate and can report HSN. The items must exist in Tally. Accounts only: ledger totals, no items.",
+   "default": "Accounts only"
+  },
+  {
+   "fieldname": "customer_group",
+   "fieldtype": "Data",
+   "label": "Customers go under Tally Group",
+   "default": "Sundry Debtors"
+  },
+  {
+   "fieldname": "supplier_group",
+   "fieldtype": "Data",
+   "label": "Suppliers go under Tally Group",
+   "default": "Sundry Creditors"
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "create_missing_parties",
+   "fieldtype": "Check",
+   "label": "Create missing customer and supplier ledgers in Tally",
+   "default": "1"
+  },
+  {
+   "fieldname": "tally_is_empty",
+   "fieldtype": "Check",
+   "label": "This Tally company is new and has no vouchers",
+   "description": "Leave unticked for a company already in use. Old entries are then matched first, so nothing is sent twice.",
+   "default": "0"
+  },
+  {
+   "fieldname": "sec_in",
+   "fieldtype": "Section Break",
+   "label": "When creating in ERPNext",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "erp_customer_group",
+   "fieldtype": "Link",
+   "label": "Customer Group for new customers",
+   "options": "Customer Group"
+  },
+  {
+   "fieldname": "erp_territory",
+   "fieldtype": "Link",
+   "label": "Territory for new customers",
+   "options": "Territory"
+  },
+  {
+   "fieldname": "erp_supplier_group",
+   "fieldtype": "Link",
+   "label": "Supplier Group for new suppliers",
+   "options": "Supplier Group"
+  },
+  {
+   "fieldname": "cash_customer",
+   "fieldtype": "Link",
+   "label": "Customer for cash sales",
+   "options": "Customer",
+   "description": "Used when the Tally party is Cash or a bank ledger"
+  },
+  {
+   "fieldname": "cb4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "erp_item_group",
+   "fieldtype": "Link",
+   "label": "Item Group for new items",
+   "options": "Item Group"
+  },
+  {
+   "fieldname": "service_item",
+   "fieldtype": "Link",
+   "label": "Item for bills without items",
+   "options": "Item",
+   "description": "A non-stock item. Used when a Tally invoice has only ledger lines."
+  },
+  {
+   "fieldname": "new_items_are_stock",
+   "fieldtype": "Check",
+   "label": "New items are stock items",
+   "default": "0"
+  },
+  {
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "label": "Default Cost Center",
+   "options": "Cost Center"
+  },
+  {
+   "fieldname": "sec_map",
+   "fieldtype": "Section Break",
+   "label": "Account mapping",
+   "description": "Only for accounts whose name differs from the Tally ledger. Same names are linked by themselves."
+  },
+  {
+   "fieldname": "ledger_mapping",
+   "fieldtype": "Table",
+   "options": "Tally Ledger Mapping"
+  },
+  {
+   "fieldname": "sec_vt",
+   "fieldtype": "Section Break",
+   "label": "Voucher types",
+   "collapsible": 1,
+   "description": "Filled when Tally is read. Check any type marked Not used."
+  },
+  {
+   "fieldname": "voucher_types",
+   "fieldtype": "Table",
+   "options": "Tally Voucher Type"
+  },
+  {
+   "fieldname": "sec_state",
+   "fieldtype": "Section Break",
+   "label": "Status",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "last_seen",
+   "fieldtype": "Datetime",
+   "label": "Tally last answered",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "connector_seen",
+   "fieldtype": "Datetime",
+   "label": "Connector last seen",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "connector_version",
+   "fieldtype": "Data",
+   "label": "Connector Version",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "label": "Last Error",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "cb5",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "masters_read_on",
+   "fieldtype": "Datetime",
+   "label": "Ledgers last read",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "matched_on",
+   "fieldtype": "Datetime",
+   "label": "Old entries matched",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "matched_from",
+   "fieldtype": "Date",
+   "label": "Matched from",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "matched_upto",
+   "fieldtype": "Date",
+   "label": "Matched up to",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "master_cursor",
+   "fieldtype": "Int",
+   "label": "Read up to (masters)",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "voucher_cursor",
+   "fieldtype": "Int",
+   "label": "Read up to (vouchers)",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "tally_books_from",
+   "fieldtype": "Date",
+   "label": "Tally books begin",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "tally_guid",
+   "fieldtype": "Data",
+   "label": "Tally Company ID",
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-22 02:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Tally Bridge",
+ "name": "Tally Connection",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "share": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "email": 1,
+   "print": 1,
+   "share": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:company",
+ "track_changes": 1,
+ "title_field": "company"
+}

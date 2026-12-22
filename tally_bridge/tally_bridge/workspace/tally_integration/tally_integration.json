@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"tbhead1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Tally Sync</b></span>\", \"col\": 12}}, {\"id\": \"tbsc0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tally Settings\", \"col\": 3}}, {\"id\": \"tbsc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tally Sync Log\", \"col\": 3}}, {\"id\": \"tbsc2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales Invoice\", \"col\": 3}}, {\"id\": \"tbsc3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Payment Entry\", \"col\": 3}}, {\"id\": \"tbhead2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Working Hours</b></span>\", \"col\": 12}}, {\"id\": \"tbsd0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Work Session\", \"col\": 3}}, {\"id\": \"tbsd3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Activity Tracking Settings\", \"col\": 3}}]",
+ "content": "[{\"id\": \"tbh1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Tally</b></span>\", \"col\": 12}}, {\"id\": \"tbTallyConnection\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tally Connection\", \"col\": 3}}, {\"id\": \"tbTallyRun\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tally Run\", \"col\": 3}}, {\"id\": \"tbTallySyncLog\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tally Sync Log\", \"col\": 3}}, {\"id\": \"tbTallyvsERPNext\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tally vs ERPNext\", \"col\": 3}}, {\"id\": \"tbTallyLink\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tally Link\", \"col\": 3}}, {\"id\": \"tbh2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Working Hours</b></span>\", \"col\": 12}}, {\"id\": \"tbWorkSession\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Work Session\", \"col\": 3}}, {\"id\": \"tbActivityTrackingSettings\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Activity Tracking Settings\", \"col\": 3}}]",
  "creation": "2026-12-16 12:00:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -12,7 +12,7 @@
  "is_hidden": 0,
  "label": "Tally Integration",
  "links": [],
- "modified": "2026-12-16 12:00:00.000000",
+ "modified": "2026-12-22 02:00:00.000000",
  "modified_by": "Administrator",
  "module": "Tally Bridge",
  "name": "Tally Integration",
@@ -25,35 +25,42 @@
  "sequence_id": 30.0,
  "shortcuts": [
   {
-   "color": "Grey",
+   "color": "Blue",
    "doc_view": "",
-   "label": "Tally Settings",
-   "link_to": "Tally Settings",
+   "label": "Tally Connection",
+   "link_to": "Tally Connection",
    "type": "DocType"
   },
   {
-   "color": "Blue",
+   "color": "Green",
+   "doc_view": "",
+   "label": "Tally Run",
+   "link_to": "Tally Run",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
    "doc_view": "",
    "label": "Tally Sync Log",
    "link_to": "Tally Sync Log",
    "type": "DocType"
   },
   {
-   "color": "Grey",
+   "color": "Purple",
    "doc_view": "",
-   "label": "Sales Invoice",
-   "link_to": "Sales Invoice",
-   "type": "DocType"
+   "label": "Tally vs ERPNext",
+   "link_to": "Tally vs ERPNext",
+   "type": "Report"
   },
   {
    "color": "Grey",
    "doc_view": "",
-   "label": "Payment Entry",
-   "link_to": "Payment Entry",
+   "label": "Tally Link",
+   "link_to": "Tally Link",
    "type": "DocType"
   },
   {
-   "color": "Green",
+   "color": "Grey",
    "doc_view": "",
    "label": "Work Session",
    "link_to": "Work Session",

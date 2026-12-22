@@ -1,0 +1,368 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 02:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "connection",
+  "direction",
+  "cb1",
+  "from_date",
+  "to_date",
+  "sec_m",
+  "accounts",
+  "cost_centers",
+  "customers",
+  "suppliers",
+  "cb_m",
+  "units",
+  "item_groups",
+  "warehouses",
+  "items",
+  "sec_v",
+  "sales",
+  "credit_note",
+  "purchase",
+  "debit_note",
+  "cb_v",
+  "receipt",
+  "payment",
+  "contra",
+  "journal",
+  "sec_o",
+  "opening_balances",
+  "sec_opt",
+  "import_as",
+  "sec_r",
+  "status",
+  "action",
+  "message",
+  "started_by",
+  "started_on",
+  "finished_on",
+  "cb2",
+  "read_count",
+  "done_count",
+  "review_count",
+  "failed_count",
+  "is_automatic",
+  "state"
+ ],
+ "fields": [
+  {
+   "fieldname": "connection",
+   "fieldtype": "Link",
+   "label": "Connection",
+   "options": "Tally Connection",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "direction",
+   "fieldtype": "Select",
+   "label": "Direction",
+   "options": "Tally to ERPNext\nERPNext to Tally",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "default": "Tally to ERPNext"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Date",
+   "in_list_view": 1,
+   "description": "Transactions only"
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Date",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sec_m",
+   "fieldtype": "Section Break",
+   "label": "Masters"
+  },
+  {
+   "fieldname": "accounts",
+   "fieldtype": "Check",
+   "label": "Accounts",
+   "default": "0"
+  },
+  {
+   "fieldname": "cost_centers",
+   "fieldtype": "Check",
+   "label": "Cost Centers",
+   "default": "0"
+  },
+  {
+   "fieldname": "customers",
+   "fieldtype": "Check",
+   "label": "Customers",
+   "default": "0"
+  },
+  {
+   "fieldname": "suppliers",
+   "fieldtype": "Check",
+   "label": "Suppliers",
+   "default": "0"
+  },
+  {
+   "fieldname": "cb_m",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "units",
+   "fieldtype": "Check",
+   "label": "Units",
+   "default": "0"
+  },
+  {
+   "fieldname": "item_groups",
+   "fieldtype": "Check",
+   "label": "Item Groups",
+   "default": "0"
+  },
+  {
+   "fieldname": "warehouses",
+   "fieldtype": "Check",
+   "label": "Warehouses",
+   "default": "0"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Check",
+   "label": "Items",
+   "default": "0"
+  },
+  {
+   "fieldname": "sec_v",
+   "fieldtype": "Section Break",
+   "label": "Transactions"
+  },
+  {
+   "fieldname": "sales",
+   "fieldtype": "Check",
+   "label": "Sales",
+   "default": "0"
+  },
+  {
+   "fieldname": "credit_note",
+   "fieldtype": "Check",
+   "label": "Credit Note",
+   "default": "0"
+  },
+  {
+   "fieldname": "purchase",
+   "fieldtype": "Check",
+   "label": "Purchase",
+   "default": "0"
+  },
+  {
+   "fieldname": "debit_note",
+   "fieldtype": "Check",
+   "label": "Debit Note",
+   "default": "0"
+  },
+  {
+   "fieldname": "cb_v",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "receipt",
+   "fieldtype": "Check",
+   "label": "Receipt",
+   "default": "0"
+  },
+  {
+   "fieldname": "payment",
+   "fieldtype": "Check",
+   "label": "Payment",
+   "default": "0"
+  },
+  {
+   "fieldname": "contra",
+   "fieldtype": "Check",
+   "label": "Contra",
+   "default": "0"
+  },
+  {
+   "fieldname": "journal",
+   "fieldtype": "Check",
+   "label": "Journal",
+   "default": "0"
+  },
+  {
+   "fieldname": "sec_o",
+   "fieldtype": "Section Break",
+   "label": "Migration only",
+   "depends_on": "eval:doc.direction=='Tally to ERPNext'"
+  },
+  {
+   "fieldname": "opening_balances",
+   "fieldtype": "Check",
+   "label": "Opening Balances",
+   "description": "Creates draft opening Journal Entries from Tally's ledger opening balances",
+   "default": "0"
+  },
+  {
+   "fieldname": "sec_opt",
+   "fieldtype": "Section Break",
+   "label": "Options"
+  },
+  {
+   "fieldname": "import_as",
+   "fieldtype": "Select",
+   "label": "Create in ERPNext as",
+   "options": "As set in the rules\nDraft\nSubmitted",
+   "default": "As set in the rules",
+   "depends_on": "eval:doc.direction=='Tally to ERPNext'"
+  },
+  {
+   "fieldname": "sec_r",
+   "fieldtype": "Section Break",
+   "label": "Result"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "New\nReading Tally\nWorking\nCompleted\nCompleted with issues\nStopped\nFailed",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1,
+   "default": "New"
+  },
+  {
+   "fieldname": "action",
+   "fieldtype": "Select",
+   "label": "Last Action",
+   "options": "\nMatch\nTest\nRun",
+   "read_only": 1,
+   "in_list_view": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "started_by",
+   "fieldtype": "Link",
+   "label": "Started By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "label": "Started",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "finished_on",
+   "fieldtype": "Datetime",
+   "label": "Finished",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "read_count",
+   "fieldtype": "Int",
+   "label": "Read",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "done_count",
+   "fieldtype": "Int",
+   "label": "Done",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "review_count",
+   "fieldtype": "Int",
+   "label": "Needs Review",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "failed_count",
+   "fieldtype": "Int",
+   "label": "Failed",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "is_automatic",
+   "fieldtype": "Check",
+   "label": "Automatic",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Code",
+   "label": "State",
+   "options": "JSON",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "{}",
+   "depends_on": "eval:0"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-22 02:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Tally Bridge",
+ "name": "Tally Run",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "share": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "email": 1,
+   "print": 1,
+   "share": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "TRUN-.YY.-.#####"
+}

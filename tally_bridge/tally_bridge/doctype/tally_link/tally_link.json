@@ -1,0 +1,262 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 02:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "connection",
+  "kind",
+  "tally_name",
+  "tally_parent",
+  "status",
+  "cb1",
+  "erp_doctype",
+  "erp_name",
+  "matched_by",
+  "linked_on",
+  "sec_v",
+  "voucher_type",
+  "base_type",
+  "voucher_date",
+  "cb2",
+  "party",
+  "amount",
+  "is_cancelled",
+  "sec_t",
+  "link_key",
+  "guid",
+  "master_id",
+  "alter_id",
+  "cb3",
+  "seen_run",
+  "tally_hash",
+  "erp_hash",
+  "payload"
+ ],
+ "fields": [
+  {
+   "fieldname": "connection",
+   "fieldtype": "Link",
+   "label": "Connection",
+   "options": "Tally Connection",
+   "reqd": 1,
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Group\nLedger\nCost Centre\nUnit\nStock Group\nGodown\nStock Item\nVoucher\nOpening",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "tally_name",
+   "fieldtype": "Data",
+   "label": "Name / Number in Tally",
+   "read_only": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "tally_parent",
+   "fieldtype": "Data",
+   "label": "Group in Tally",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Linked\nOnly in Tally\nDeleted in Tally",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "erp_doctype",
+   "fieldtype": "Link",
+   "label": "ERPNext Type",
+   "options": "DocType",
+   "read_only": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "erp_name",
+   "fieldtype": "Dynamic Link",
+   "label": "ERPNext Record",
+   "options": "erp_doctype",
+   "read_only": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "matched_by",
+   "fieldtype": "Data",
+   "label": "Linked by",
+   "read_only": 1
+  },
+  {
+   "fieldname": "linked_on",
+   "fieldtype": "Datetime",
+   "label": "Linked On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_v",
+   "fieldtype": "Section Break",
+   "label": "Voucher"
+  },
+  {
+   "fieldname": "voucher_type",
+   "fieldtype": "Data",
+   "label": "Voucher Type",
+   "read_only": 1
+  },
+  {
+   "fieldname": "base_type",
+   "fieldtype": "Data",
+   "label": "Works like",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "voucher_date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "party",
+   "fieldtype": "Data",
+   "label": "Party",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "is_cancelled",
+   "fieldtype": "Check",
+   "label": "Cancelled in Tally",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_t",
+   "fieldtype": "Section Break",
+   "label": "Technical",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "link_key",
+   "fieldtype": "Data",
+   "label": "Key",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "guid",
+   "fieldtype": "Data",
+   "label": "Tally GUID",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "master_id",
+   "fieldtype": "Int",
+   "label": "Master ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "alter_id",
+   "fieldtype": "Int",
+   "label": "Alter ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "seen_run",
+   "fieldtype": "Data",
+   "label": "Last read by",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tally_hash",
+   "fieldtype": "Data",
+   "label": "Tally content",
+   "read_only": 1
+  },
+  {
+   "fieldname": "erp_hash",
+   "fieldtype": "Data",
+   "label": "ERPNext content",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payload",
+   "fieldtype": "Code",
+   "label": "Data from Tally",
+   "options": "JSON",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-22 02:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Tally Bridge",
+ "name": "Tally Link",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "delete": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "in_create": 1,
+ "title_field": "tally_name",
+ "show_title_field_in_link": 1,
+ "search_fields": "tally_name,erp_name,kind"
+}

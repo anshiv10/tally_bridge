@@ -1,3 +1,4 @@
+import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 SYNC_STATUS = "\nNot Synced\nQueued\nSynced\nFailed\nCancelled in Tally\nSkipped"
@@ -21,6 +22,9 @@ def _fields(insert_after):
 
 
 def after_install():
+    if not frappe.db.exists("Role", "Tally Connector"):
+        # desk_access stays on because API keys belong to System Users; the role itself has no permission on anything
+        frappe.get_doc({"doctype": "Role", "role_name": "Tally Connector", "desk_access": 1}).insert(ignore_permissions=True)
     create_custom_fields(
         {
             "Sales Invoice": _fields("remarks"),
