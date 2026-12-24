@@ -715,6 +715,72 @@ class TestSync(unittest.TestCase):
                 self.assertEqual(flt(sum(x["debit"] - x["credit"] for x in lines if x["tally_no"] == no), 2), 0, "debit equals credit")
             self.assertEqual(sum(x["line"] == "Item" for x in lines), 1)
 
+    def test_56_one_ledger_per_rate(self):
+        """As in a real pharmacy: ledgers per rate, courier taxed at 18 %, one of them also used for expenses."""
+        self.seed()
+        for n in (SGST, CGST, "Input SGST", "Input CGST", IGST):
+            del self.t.masters["Ledger"][n.lower()]
+        for n in ("CGST 2.5%", "SGST 2.5%", "CGST 9%", "SGST 9%"):
+            self.t.add("Ledger", n, "Duties & Taxes")
+        self.t.add("Ledger", "Sales Online", "Sales Accounts")
+        c = frappe.get_doc("Tally Connection", CO)
+        c.set("ledger_mapping", [])
+        c.save()
+        self.run_("Match")
+        rows = actions.suggest_mapping(CO)
+        pairs = {(r["account"], r["tally_ledger"]) for r in rows}
+        self.assertIn((f"Output Tax CGST - {ABBR}", "CGST 2.5%"), pairs)
+        self.assertIn((f"Input Tax CGST - {ABBR}", "CGST 9%"), pairs)
+        self.assertNotIn((f"Output Tax CGST - {ABBR}", "CGST 9%"), pairs)
+        self.assertTrue({(f"Sales - {ABBR}", SALES), (f"Sales - {ABBR}", "Sales Online")} <= pairs)
+        c = frappe.get_doc("Tally Connection", CO)
+        for r in rows:
+            c.append("ledger_mapping", r)
+        c.save()
+        self.t.add_voucher("Sales", "77", "20260410", "TB Asha", [("TB Asha", 1600.0), ("CGST 2.5%", -35.71), ("SGST 2.5%", -35.71), ("TB Courier", -84.75),
+                           ("CGST 9%", -7.63), ("SGST 9%", -7.63)], [("TB Lavir 150", 1, "Nos", -1428.57, "Sales Online")], state="Maharashtra")
+        self.t.add_voucher("Payment", "P9", "20260411", "TB HDFC Bank", [("TB Office Rent", 100.0), ("CGST 9%", 9.0), ("SGST 9%", 9.0), ("TB HDFC Bank", -118.0)])
+        r = self.run_("Run")
+        self.assertFalse([(x.tally_voucher_no, x.message) for x in self.logs(r) if x.status == "Failed"])
+        inv = frappe.get_doc("Sales Invoice", {"company": CO})
+        self.assertEqual((inv.grand_total, inv.custom_tally_voucher_ref, inv.items[0].income_account), (1600.0, f"{ABBR}/2026-27/77", f"Sales - {ABBR}"))
+        heads = {t.account_head: t.tax_amount for t in inv.taxes}
+        self.assertEqual((heads[f"Output Tax CGST - {ABBR}"], heads[f"CGST 9% - {ABBR}"]), (35.71, 7.63))
+        je = frappe.get_doc("Journal Entry", {"company": CO})
+        self.assertIn(f"Input Tax CGST - {ABBR}", [a.account for a in je.accounts])
+
+    def test_57_wrong_group_and_connector_user(self):
+        self.seed()
+        self.t.add("Ledger", "TB Sunanda", "Sundry Creditors")
+        self.sale("1", party="TB Sunanda")
+        r = self.run_("Run")
+        bad = [x.message for x in self.logs(r) if x.status == "Failed"]
+        self.assertEqual(len(bad), 1)
+        self.assertIn("under 'Sundry Creditors', but this entry needs it under 'Sundry Debtors'", bad[0])
+        frappe.db.set_value("Tally Connection", CO, "connector_user", "Administrator")
+        self.assertRaises(frappe.ValidationError, actions.create_connector_user, CO)
+
+    def test_58_similar_customer_and_missing_item(self):
+        self.seed(customers=("TB Nikhil Jain PrEP", "TB Ravi"))
+        ensure("Customer", "TB Nikhil  Jain Prep", customer_name="TB Nikhil Jain. Prep", customer_group="Individual", territory="India")
+        old = frappe.db.get_value("Customer", {"customer_name": "TB Nikhil Jain. Prep"})
+        self.rules(automatic=0, direction="Tally to ERPNext", types=["Customers"])
+        self.sale("1", party="TB Nikhil Jain PrEP")
+        self.sale("2", party="TB Ravi")
+        run = self.run_("Test", ticks=("sales",))
+        logs = {x.tally_voucher_no: x for x in self.logs(run)}
+        self.assertEqual((logs["INV/1"].status, logs["INV/1"].suggested_doctype, logs["INV/1"].suggested_name), ("Needs Review", "Customer", old))
+        actions.link_existing(logs["INV/1"].name, "Customer", old)
+        logs = {x.tally_voucher_no: x for x in self.logs(self.again(run, "Test"))}
+        self.assertEqual({x.suggested_doctype for x in logs.values()}, {"Item"}, "a new item is never made silently")
+        make("Item", item_code="TB Lavir-150 Tab", item_name="TB Lavir-150 Tab", item_group="Products", stock_uom="Nos", is_stock_item=0, gst_hsn_code="30049099")
+        actions.link_existing(logs["INV/1"].name, "Item", "TB Lavir-150 Tab")
+        run = self.again(run, "Run")
+        self.assertEqual([x.status for x in self.logs(run)], ["Synced", "Synced"], [x.message for x in self.logs(run)])
+        self.assertEqual([("New customer: TB Ravi." in x.message) for x in sorted(self.logs(run), key=lambda x: x.tally_voucher_no)], [False, True])
+        self.assertEqual(frappe.db.count("Sales Invoice", {"company": CO, "customer": old}), 1)
+        self.assertEqual(frappe.db.count("Customer", {"name": ["like", "TB %"]}), 2, "only the customer that is really new was made")
+
     def test_60_import_reply(self):
         r = parse_import_response("<RESPONSE><LINEERROR>Group 'X' does not exist!</LINEERROR><CREATED>0</CREATED><ERRORS>1</ERRORS></RESPONSE>")
         self.assertTrue(r["bad"])

@@ -509,6 +509,7 @@ def apply_log(conn, run, name, force=False):
 def _apply(conn, run, log, o, action, force):
     done = lambda doc, message, status="Synced": {"status": status, "message": message, "reference_doctype": doc[0], "reference_name": doc[1]}
     link = frappe.get_doc("Tally Link", log.tally_link)
+    frappe.flags.tally_force = force
     if log.action == "Alter":
         return _apply_change(conn, log, link, o)
     if link.erp_name:  # created meanwhile, for example together with its first invoice

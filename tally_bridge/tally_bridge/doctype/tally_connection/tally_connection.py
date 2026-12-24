@@ -43,9 +43,10 @@ class TallyConnection(Document):
 	def check_mapping(self):
 		seen = set()
 		for r in self.ledger_mapping:
-			if r.account in seen:
+			ledger = (r.tally_ledger or "").strip().lower()
+			if (r.account, ledger) in seen or (r.not_in_tally and any(a == r.account for a, _l in seen)):
 				frappe.throw(f"Row {r.idx}: {r.account} is mapped twice.")
-			seen.add(r.account)
+			seen.add((r.account, ledger))
 			if frappe.db.get_value("Account", r.account, "company") != self.company:
 				frappe.throw(f"Row {r.idx}: {r.account} belongs to another company.")
 			if not r.tally_ledger and not r.not_in_tally:

@@ -8,7 +8,7 @@ from frappe.utils import cint
 from tally_bridge.tally import duplicates, engine, outward, registry
 from tally_bridge.tally import xml_builder as x
 from tally_bridge.tally.client import TallyOffline, post_xml
-from tally_bridge.tally.constants import TO_ERP, TO_TALLY, VOUCHER_DOCTYPES
+from tally_bridge.tally.constants import TO_ERP, TO_TALLY, VOUCHER_DOCTYPES, VOUCHERS
 from tally_bridge.tally.parser import parse
 
 
@@ -58,13 +58,14 @@ def test_connection(connection):
 
 @frappe.whitelist()
 def suggest_mapping(company):
-    """Only what cannot be found by name: stock accounts that Tally does not keep, and common differences."""
+    """Only what cannot be found by name: stock accounts that Tally does not keep, and common differences.
+    Several Tally ledgers may stand for one account, for example 'Sales Intrastate 5 %' and 'Sales InterState 5 %'."""
     _allow()
     c, rows, seen = frappe.get_cached_doc("Company", company), [], set()
 
     def add(account, ledger=None, group=None, hide=0):
-        if account and account not in seen:
-            seen.add(account)
+        if account and (account, ledger) not in seen:
+            seen.add((account, ledger))
             rows.append({"account": account, "tally_ledger": ledger, "tally_group": group, "not_in_tally": hide})
 
     for a in frappe.get_all("Account", filters={"company": company, "is_group": 0}, fields=["name", "account_name", "account_type"], limit_page_length=0):
@@ -73,35 +74,64 @@ def suggest_mapping(company):
             continue
         if a.account_type in ("Stock", "Cost of Goods Sold", "Stock Adjustment", "Expenses Included In Valuation") or "stock in hand" in n:
             add(a.name, hide=1)
-    add(c.stock_received_but_not_billed, "Purchase", "Purchase Accounts")
-    add(c.default_income_account, "Sales", "Sales Accounts")
+    read = _ledgers_read(company)
+    for account, group, usual in ((c.stock_received_but_not_billed, "Purchase Accounts", "Purchase"), (c.default_income_account, "Sales Accounts", "Sales")):
+        for ledger in [n for n, groups in read if group in groups] or [usual]:
+            add(account, ledger, group)
+    courier = frappe.get_all("Account", filters={"company": company, "is_group": 0, "root_type": "Income", "account_name": ["like", "%courier%"]}, pluck="name")
+    if len(courier) > 1:
+        courier = [a for a in courier if "recovery" in a.lower()]
+    if len(courier) == 1:
+        for ledger in [n for n, groups in read if "courier" in n.lower() and {"Direct Incomes", "Indirect Incomes"} & set(groups)]:
+            add(courier[0], ledger, "Direct Incomes")
     add(c.round_off_account, "Round Off", "Indirect Expenses")
     add(c.default_cash_account, "Cash", "Cash-in-Hand")
-    for account, ledger in _gst_ledgers(company):
+    for account, ledger in _gst_ledgers(company, read):
         add(account, ledger, "Duties & Taxes")
     return rows
 
 
-def _gst_ledgers(company):
-    """GST accounts of ERPNext next to the GST ledgers Tally has. Only clear cases; needs Tally to have been read once."""
-    if not frappe.db.exists("DocType", "GST Account") or not frappe.db.exists("Tally Connection", company):
+def _ledgers_read(company):
+    """[(ledger, its groups)] once Tally was read."""
+    if not frappe.db.exists("Tally Connection", company):
         return []
-    ledgers = [r.tally_name for r in frappe.get_all("Tally Link", filters={"connection": company, "kind": "Ledger"},
-                                                    fields=["tally_name", "tally_parent"], limit_page_length=0)
-               if "Duties & Taxes" in registry.chain(company, r.tally_parent)]
+    return [(r.tally_name, registry.chain(company, r.tally_parent)) for r in frappe.get_all(
+        "Tally Link", filters={"connection": company, "kind": "Ledger"}, fields=["tally_name", "tally_parent"], order_by="tally_name", limit_page_length=0)]
+
+
+def _gst_ledgers(company, read):
+    """GST accounts of ERPNext next to the GST ledgers of Tally. Only clear cases. Tally often has one ledger per rate ('CGST 2.5%', 'CGST 9%')
+    for sales and purchases together; then each is offered for both sides and the entry decides."""
+    if not frappe.db.exists("DocType", "GST Account"):
+        return []
+    ledgers = [n for n, groups in read if "Duties & Taxes" in groups]
     side = {"Output": re.compile(r"output|o/p|sales?\b|payable", re.I), "Input": re.compile(r"input|i/p|purchases?\b|itc|receivable|credit", re.I)}
     other = re.compile(r"rcm|reverse|courier|freight|cess", re.I)
+    rate = re.compile(r"(\d+(?:\.\d+)?)\s*%")
     out = []
     for kind in ("Output", "Input"):
         row = frappe.db.get_value("GST Account", {"parent": "GST Settings", "company": company, "account_type": kind},
                                   ["cgst_account", "sgst_account", "igst_account"], as_dict=True) or {}
         for head in ("cgst", "sgst", "igst"):
+            account = row.get(head + "_account")
             found = [n for n in ledgers if head in n.lower() and not other.search(n)]
             exact = [n for n in found if side[kind].search(n)]
             plain = [n for n in found if not side["Output"].search(n) and not side["Input"].search(n)]
-            pick = exact if len(exact) == 1 else plain if not exact and len(plain) == 1 else []
-            if row.get(head + "_account") and pick:
-                out.append((row[head + "_account"], pick[0]))
+            if not account:
+                continue
+            if len(exact) == 1 or (not exact and len(plain) == 1):
+                out.append((account, (exact or plain)[0]))
+            elif not exact and plain and all(rate.search(n) for n in plain):
+                # Courier is taxed at 18 % on a charge, not on an item. India Compliance refuses that inside the GST accounts of the items,
+                # so it goes to the company's courier tax account, or to an account named as in Tally.
+                own = frappe.get_all("Account", pluck="name", filters=[["company", "=", company], ["is_group", "=", 0], ["root_type", "=", "Liability"],
+                                     ["account_name", "like", "%courier%"], ["account_name", "like", f"%{head}%"]]) if kind == "Output" else []
+                for n in plain:
+                    full = float(rate.search(n).group(1)) * (1 if head == "igst" else 2)
+                    if kind == "Input" or full != 18:
+                        out.append((account, n))
+                    elif len(own) == 1:
+                        out.append((own[0], n))
     return out
 
 
@@ -110,6 +140,9 @@ def create_connector_user(connection):
     """A user that can do nothing except talk to the connector API. The key is shown once."""
     frappe.only_for("System Manager")
     conn = frappe.get_doc("Tally Connection", connection)
+    if conn.connector_user and {r for r in frappe.get_roles(conn.connector_user)} - {"Tally Connector", "All", "Guest", "Desk User"}:
+        frappe.throw(f"{conn.connector_user} is the user of a person. Its key would open everything that person may do. "
+                     "Empty the field Connector User, save, and create the key again: a user that can only read and answer Tally requests is then made.")
     email = conn.connector_user or f"tally-connector-{frappe.scrub(frappe.get_cached_value('Company', conn.company, 'abbr'))}@example.com"
     if not frappe.db.exists("User", email):
         frappe.get_doc({"doctype": "User", "email": email, "first_name": "Tally Connector", "last_name": conn.company, "send_welcome_email": 0,
@@ -171,6 +204,8 @@ def link_existing(log_name, doctype, name):
         frappe.throw("Only entries from Tally can be linked here.")
     if log.status in ("Synced", "Linked"):
         frappe.throw("This entry is already linked.")
+    if doctype in ("Customer", "Supplier", "Item") and log.data_type in VOUCHERS:
+        return _link_master_of(log, conn, doctype, name)
     voucher = doctype in VOUCHER_DOCTYPES
     if voucher != (log.data_type not in engine.MASTERS) or not frappe.db.exists(doctype, name):
         frappe.throw("Choose an existing record of the right type.")
@@ -183,6 +218,21 @@ def link_existing(log_name, doctype, name):
     registry.attach(log.tally_link, doctype, name, f"Confirmed by {frappe.session.user}")
     note = engine.compare((doctype, name), json.loads(log.payload)) if voucher and log.payload else ""
     engine.set_log(log.name, "Linked", f"Linked by {frappe.session.user}. {note}", reference_doctype=doctype, reference_name=name)
+
+
+def _link_master_of(log, conn, doctype, name):
+    """The entry waits because of its customer, supplier or item. Once that is linked, the entry itself can be created by the next run."""
+    if not frappe.db.exists(doctype, name) or doctype != log.suggested_doctype:
+        frappe.throw("Choose an existing record of the right type.")
+    o = json.loads(log.payload or "{}")
+    kind = "Stock Item" if doctype == "Item" else "Ledger"
+    names = [i["item"] for i in o.get("items") or []] if doctype == "Item" else [o.get("party")]
+    rows = [registry.find(conn.name, kind, tally_name=n) for n in names]
+    row = next((r for r in rows if r and not r.erp_name and f"'{r.tally_name}'" in (log.message or "")), None)
+    if not row:
+        frappe.throw("This is linked already. Start the run again.")
+    registry.attach(row.name, doctype, name, f"Confirmed by {frappe.session.user}")
+    engine.set_log(log.name, "Skipped", f"{row.tally_name} is now linked to {doctype} {name}. Start the same run again to create this entry.")
 
 
 @frappe.whitelist(methods=["POST"])

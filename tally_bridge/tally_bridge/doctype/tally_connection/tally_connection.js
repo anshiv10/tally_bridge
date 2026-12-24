@@ -38,8 +38,9 @@ frappe.ui.form.on("Tally Connection", {
 	},
 	suggest(frm) {
 		frappe.call({ method: TB + "suggest_mapping", args: { company: frm.doc.company } }).then(({ message }) => {
-			const have = new Set((frm.doc.ledger_mapping || []).map((r) => r.account));
-			const rows = (message || []).filter((r) => !have.has(r.account));
+			const key = (r) => `${r.account}|${(r.tally_ledger || "").trim().toLowerCase()}`;
+			const have = new Set((frm.doc.ledger_mapping || []).map(key));
+			const rows = (message || []).filter((r) => !have.has(key(r)));
 			rows.forEach((r) => frm.add_child("ledger_mapping", r));
 			frm.refresh_field("ledger_mapping");
 			if (rows.length) frm.dirty();

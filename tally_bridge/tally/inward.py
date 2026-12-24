@@ -1,5 +1,7 @@
 """Tally -> ERPNext: finds the matching ERPNext record, or builds a new one from what Tally sent."""
+import difflib
 import json
+import re
 
 import frappe
 from frappe.utils import add_days, cint, flt, getdate
@@ -24,6 +26,8 @@ class NeedsReview(TallyError):
 
 def _save(doc, submit=False):
     doc.flags.ignore_permissions = True
+    if doc.doctype == "Account":  # only for this company: ERPNext would copy it into every child company, or refuse when one lacks the group
+        doc.flags.ignore_root_company_validation = True
     doc.flags.skip_pharmacy_stock = True  # taal_inventory: a draft from Tally does not need stock today; submitting does
     doc.flags.tally_import = True  # other apps' scripts can test this flag
     doc.flags.legacy_import = True  # textile_erp then leaves the taxes exactly as Tally has them
@@ -72,6 +76,25 @@ def match_master(conn, data_type, obj):
     return (dt, rows[0]) if rows else None
 
 
+def _plain(name):
+    """'Nikhil  Jain PrEP - 1' -> 'nikhil jain prep'"""
+    return re.sub(r"[^a-z0-9]+", " ", re.sub(r"\s-\s\d+$", "", (name or "").lower())).strip()
+
+
+def similar(doctype, name):
+    """An existing record whose name is nearly the same: probably the same one, typed differently. A person decides."""
+    field = {"Customer": "customer_name", "Supplier": "supplier_name", "Item": "item_name"}[doctype]
+    box, want = {}, _plain(name)
+    for r in frappe.get_all(doctype, filters={"disabled": 0}, fields=["name", field], order_by="creation desc", limit_page_length=0):
+        box[_plain(r[field] or r.name)] = r.name  # the oldest one wins
+    if doctype == "Item":
+        squeezed = {k.replace(" ", ""): v for k, v in box.items()}
+        if want.replace(" ", "") in squeezed:
+            return squeezed[want.replace(" ", "")]
+    hit = difflib.get_close_matches(want, list(box), 1, 0.88)
+    return box[hit[0]] if want and hit else None
+
+
 def linked_party(conn, ledger):
     row = registry.find(conn.name, "Ledger", tally_name=ledger)
     return (row.erp_doctype, row.erp_name) if row and row.erp_name else None
@@ -88,12 +111,22 @@ def match_voucher(conn, base_type, obj):
         meta = frappe.get_meta(dt)
         for f in REF_FIELDS[dt]:
             if meta.has_field(f):
-                name = frappe.db.get_value(dt, {f: number, "company": conn.company, "docstatus": ["<", 2]})
+                name = frappe.db.get_value(dt, {f: ["in", [number, reference(conn, obj)]], "company": conn.company, "docstatus": ["<", 2]})
                 if name:
                     return dt, name, "Tally number on the ERPNext document"
         if frappe.db.exists(dt, {"name": number, "company": conn.company, "docstatus": ["<", 2]}):
             return dt, number, "Same number"
     return _match_by_content(conn, base_type, dt, obj)
+
+
+def reference(conn, obj):
+    """'2121' -> 'TPC/2026-27/2121'. Tally starts at 1 again every year, and the field on the invoice is unique."""
+    number = str(obj.get("number") or "")
+    if not number.isdigit():
+        return number
+    day = getdate(obj["date"])
+    start = day.year if day.month > 3 else day.year - 1
+    return f"{frappe.get_cached_value('Company', conn.company, 'abbr')}/{start}-{str(start + 1)[2:]}/{number}"
 
 
 def _match_by_content(conn, base_type, dt, obj):
@@ -143,19 +176,25 @@ def _same_accounts(conn, je, obj):
 
 
 # ================================================================== masters
-def resolve_account(conn, ledger, soft=False):
-    for r in conn.ledger_mapping:
-        if registry.norm(r.tally_ledger) == registry.norm(ledger) and not r.not_in_tally:
-            return r.account
+def resolve_account(conn, ledger, soft=False, incoming=None):
+    """incoming: True for input tax (a purchase, or a debit), False for output tax. One Tally ledger can serve both."""
+    mapped = [r.account for r in conn.ledger_mapping if registry.norm(r.tally_ledger) == registry.norm(ledger) and not r.not_in_tally]
+    inputs = _gst_accounts(conn, False) if incoming is not None else set()
+    if mapped and incoming is not None:
+        fit = [a for a in mapped if (a in inputs) == incoming]
+        mapped = fit or (mapped if incoming else [])  # tax of a sale never lands in an input account
+    if mapped:
+        return mapped[0]
     row = registry.find(conn.name, "Ledger", tally_name=ledger)
-    if row and row.erp_doctype == "Account":
+    if row and row.erp_doctype == "Account" and (incoming is not False or row.erp_name not in inputs):
         return row.erp_name
     name = frappe.db.get_value("Account", {"company": conn.company, "account_name": ledger, "is_group": 0})
     if name or soft:
         return name
     if row and row.payload and row.tally_parent and (frappe.flags.tally_allowed or (lambda t: False))("Accounts"):
         doc = _account(conn, json.loads(row.payload))
-        registry.attach(row.name, "Account", doc.name, "Created with its first entry")
+        if not row.erp_name:
+            registry.attach(row.name, "Account", doc.name, "Created with its first entry")
         return doc.name
     raise TallyError(f"Tally ledger '{ledger}' has no account in ERPNext. Tick Accounts as well, or map it in the Tally Connection.")
 
@@ -332,14 +371,22 @@ def ensure_party(conn, ledger, wanted, allowed):
     if kind != wanted:
         if wanted == "Customers" and conn.cash_customer:
             return conn.cash_customer
+        if kind in ("Customers", "Suppliers"):
+            right = "Sundry Debtors" if wanted == "Customers" else "Sundry Creditors"
+            raise TallyError(f"In Tally, '{ledger}' is under '{row.tally_parent}', but this entry needs it under '{right}'. "
+                             "Correct the group of this ledger in Tally, then start the run again.")
         raise TallyError(f"'{ledger}' is not a {dt.lower()} in Tally." + (" Set 'Customer for cash sales' in the Tally Connection."
                                                                         if wanted == "Customers" else ""))
     obj = json.loads(row.payload or "{}") or {"kind": "Ledger", "name": ledger, "parent": row.tally_parent}
     found = match_master(conn, wanted, obj)
     if not found:
+        near = None if frappe.flags.tally_force else similar(dt, ledger)
+        if near:
+            raise NeedsReview(f"{dt} '{ledger}' is not in ERPNext, but '{near}' has almost the same name. Same one, or a new {dt.lower()}?", dt, near)
         if not allowed(wanted):
             raise TallyError(f"{dt} '{ledger}' is not in ERPNext yet. Tick {wanted} as well.")
         found = (dt, create_master(conn, wanted, obj).name)
+        frappe.flags.setdefault("tally_notes", []).append(f"New {dt.lower()}: {found[1]}.")
     registry.attach(row.name, *found, "Created with its first entry")
     return found[1]
 
@@ -383,7 +430,7 @@ def build_invoice(conn, base_type, o, allowed, doc=None):
             found = match_master(conn, "Items", {"name": i["item"]})
             if not found:
                 if not (allowed("Items") and link and link.payload):
-                    raise TallyError(f"Item '{i['item']}' is not in ERPNext yet. Tick Items as well.")
+                    raise NeedsReview(f"Item '{i['item']}' has no item of that name in ERPNext. Link it to the right item.", "Item", similar("Item", i["item"]))
                 found = ("Item", create_master(conn, "Items", json.loads(link.payload)).name)
             code = found[1]
             if link:
@@ -422,9 +469,7 @@ def build_invoice(conn, base_type, o, allowed, doc=None):
         amount = flt(s * line["amount"], 2)
         if not amount:
             continue
-        # one Tally ledger (say 'CGST') may serve sales and purchases: take the account that fits this side
-        account = next((r.account for r in conn.ledger_mapping if r.account in gst_accounts and
-                        registry.norm(r.tally_ledger) == registry.norm(line["ledger"])), None) or resolve_account(conn, line["ledger"])
+        account = resolve_account(conn, line["ledger"], incoming=not selling)
         tax = {"charge_type": "Actual", "account_head": account, "description": line["ledger"], "tax_amount": amount}
         if not selling:
             tax.update(category="Total", add_deduct_tax="Add")
@@ -466,9 +511,35 @@ def build_invoice(conn, base_type, o, allowed, doc=None):
     if pos:
         doc.place_of_supply = pos
     if base_type == "Sales" and doc.meta.has_field("custom_tally_voucher_ref"):
-        doc.custom_tally_voucher_ref = o["number"]
+        doc.custom_tally_voucher_ref = reference(conn, o)
     _address_for_state(doc, selling, party, pos)
+    if base_type == "Sales":
+        _own_fields(doc, o)
+    if abs(o["amount"] - round(o["amount"])) < 0.005:
+        doc.disable_rounded_total = 0  # a whole amount: 'Rounded Total' is the same number, and reports that read it stay right
     return doc
+
+
+def _own_fields(doc, o):
+    """Fields of the TAAL sites that their billing screens fill and their GST reports read. Elsewhere they do not exist."""
+    def put(field, value):
+        if doc.meta.has_field(field):
+            doc.set(field, value)
+
+    line = lambda *words: flt(-sum(x["amount"] for x in o["lines"] if x["ledger"] != o["party"] and all(w in x["ledger"].lower() for w in words)), 2)
+    inside = not line("igst")
+    courier = line("courier")
+    tax = {h: flt(sum(-x["amount"] for x in o["lines"] if h in x["ledger"].lower() and re.search(r"\b(9|18)\s*%", x["ledger"])), 2) for h in ("sgst", "cgst", "igst")}
+    put("custom_state_type", "Intra-State" if inside else "Inter-State")
+    put("custom_online__offline", "Online" if any("online" in (i.get("ledger") or "").lower() for i in o["items"]) else "Offline")
+    if inside:
+        put("custom_location", "Pune")
+    put("custom_purchased_by", "Self")
+    put("custom_courier_charges_required", "Yes" if courier else "No")
+    put("custom_courier_manually_edited", 1)
+    if courier and doc.meta.has_field("custom_courier_charges"):
+        doc.set("custom_courier_charges", [])
+        doc.append("custom_courier_charges", {"courier_charges": flt(courier + sum(tax.values()), 2), "location": "", **tax})
 
 
 def _address_for_state(doc, selling, party, pos):
@@ -613,7 +684,7 @@ def build_journal(conn, base_type, o, allowed):
         kind = registry.ledger_type(conn.name, _parent(conn, line["ledger"]))
         row = {"debit_in_account_currency": max(line["amount"], 0), "credit_in_account_currency": max(-line["amount"], 0)}
         if kind == "Accounts":
-            row["account"] = resolve_account(conn, line["ledger"])
+            row["account"] = resolve_account(conn, line["ledger"], incoming=line["amount"] > 0)
         else:
             pt = "Customer" if kind == "Customers" else "Supplier"
             p = ensure_party(conn, line["ledger"], kind, allowed)

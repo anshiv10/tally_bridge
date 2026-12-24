@@ -173,7 +173,11 @@ def build_master(conn, doctype, name):
 # ------------------------------------------------------------------ vouchers
 def resolve_ledger(conn, account):
     """-> (tally ledger, skip). None when unknown."""
-    m = next((r for r in conn.ledger_mapping if r.account == account), None)
+    rows = [r for r in conn.ledger_mapping if r.account == account]
+    if len(rows) > 1:
+        raise TallyError(f"{account} stands for several Tally ledgers ({', '.join(r.tally_ledger for r in rows)}), so the right one is not known. "
+                         "Keep one of them in the Account mapping of the Tally Connection before sending.")
+    m = rows[0] if rows else None
     if m and m.not_in_tally:
         return None, True
     if m and m.tally_ledger:
