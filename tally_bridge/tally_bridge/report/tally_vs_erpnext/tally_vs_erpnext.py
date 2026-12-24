@@ -3,6 +3,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 
+from tally_bridge.tally import duplicates
 from tally_bridge.tally.constants import VOUCHERS
 
 ERP = {
@@ -15,6 +16,8 @@ ERP = {
 
 def execute(filters=None):
 	f = frappe._dict(filters or {})
+	if f.view == "Duplicates":
+		return same_twice(f)
 	tally = frappe.get_all("Tally Link", filters={"connection": f.connection, "kind": "Voucher", "voucher_date": ["between", [f.from_date, f.to_date]],
 		"is_cancelled": 0, "status": ["!=", "Deleted in Tally"], "base_type": ["in", VOUCHERS]},
 		fields=["tally_name", "base_type", "voucher_date", "party", "amount", "erp_doctype", "erp_name"], limit_page_length=0)
@@ -26,6 +29,18 @@ def execute(filters=None):
 			if r.name not in hidden:
 				erp[(dt, r.name)] = r
 	return differences(tally, erp) if f.view == "Differences" else summary(tally, erp, f)
+
+
+def same_twice(f):
+	rows = duplicates.report(f.connection, f.from_date, f.to_date)
+	return [
+		{"fieldname": "where", "label": _("Twice in"), "width": 90}, {"fieldname": "date", "label": _("Date"), "fieldtype": "Date", "width": 100},
+		{"fieldname": "party", "label": _("Party"), "width": 170}, {"fieldname": "amount", "label": _("Amount"), "fieldtype": "Currency", "width": 110},
+		{"fieldname": "erp_doctype", "label": _("ERPNext Type"), "width": 115},
+		{"fieldname": "first", "label": _("First in ERPNext"), "fieldtype": "Dynamic Link", "options": "erp_doctype", "width": 150},
+		{"fieldname": "second", "label": _("Second in ERPNext"), "fieldtype": "Dynamic Link", "options": "erp_doctype", "width": 150},
+		{"fieldname": "tally_first", "label": _("First in Tally"), "width": 125}, {"fieldname": "tally_second", "label": _("Second in Tally"), "width": 125},
+		{"fieldname": "todo", "label": _("What to do"), "width": 420}], rows, None if rows else _("No entry was found twice in this period.")
 
 
 def internal_journals(f):

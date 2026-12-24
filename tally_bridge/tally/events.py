@@ -95,8 +95,9 @@ def on_cancel(doc):
 @_safe
 def on_trash(doc):
     for name in frappe.get_all("Tally Link", filters={"erp_doctype": doc.doctype, "erp_name": doc.name}, pluck="name", limit_page_length=0):
-        if frappe.db.get_value("Tally Link", name, "guid"):
-            frappe.db.set_value("Tally Link", name, {"status": "Only in Tally", "erp_doctype": None, "erp_name": None, "matched_by": None})
+        link = frappe.db.get_value("Tally Link", name, ["guid", "status"], as_dict=True)
+        if link.guid:
+            frappe.db.set_value("Tally Link", name, {"status": link.status if link.status == "Deleted in Tally" else "Only in Tally", "erp_doctype": None, "erp_name": None, "matched_by": None})
         else:
             frappe.db.delete("Tally Link", {"name": name})
 

@@ -8,7 +8,7 @@ frappe.ui.form.on("Tally Sync Log", {
 			const incoming = d.direction === "Tally to ERPNext";
 			const pair = incoming && d.tally_link && d.action === "Create";
 			if (pair && d.suggested_name) {
-				frm.add_custom_button(__("Same entry: link it"), () => call("link_existing", { doctype: d.suggested_doctype, name: d.suggested_name })).addClass("btn-primary");
+				frm.add_custom_button(__("Already exists: keep that one"), () => call("link_existing", { doctype: d.suggested_doctype, name: d.suggested_name })).addClass("btn-primary");
 			}
 			if (pair) frm.add_custom_button(__("Link to another record"), () => frm.events.pick(frm, call));
 			if (d.status === "Needs Review" && d.action === "Create") {
@@ -19,6 +19,7 @@ frappe.ui.form.on("Tally Sync Log", {
 			}
 			frm.add_custom_button(__("Ignore"), () => call("ignore"));
 		}
+		if (d.status === "Needs Review" && d.suggested_name) frm.set_intro(__("This entry may already exist in ERPNext as {0}. No second copy was made.", [frappe.utils.escape_html(d.suggested_name).bold()]), "orange");
 		if (d.reference_name) frm.add_custom_button(__("Open {0}", [d.reference_name]), () => frappe.set_route("Form", d.reference_doctype, d.reference_name));
 	},
 	pick(frm, call) {

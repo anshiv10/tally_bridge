@@ -11,7 +11,7 @@ import time
 import frappe
 from frappe.utils import add_to_date, cint, flt, getdate, now_datetime, nowdate
 
-from tally_bridge.tally import inward, outward, registry
+from tally_bridge.tally import duplicates, inward, outward, registry
 from tally_bridge.tally import xml_builder as x
 from tally_bridge.tally.client import TallyError, TallyOffline, parse_import_response, post_xml
 from tally_bridge.tally.constants import (BOTH, KIND, MASTERS, ORDER, TALLY_GROUPS, TO_ERP, TO_TALLY,
@@ -620,7 +620,17 @@ def finish_run(run_name, status=None, message=None):
                 "done_count": finals})
     if run.action == "Match" and status.startswith("Completed") and all(t in state.get("types", []) for t in VOUCHERS):
         note_matched(run)
+    if review:
+        tell(run, f"{review} entries may already exist. Nothing was created for them; choose which to keep.")
     frappe.db.commit()
+
+
+def tell(run, text):
+    """The bell in ERPNext, for the person who started the run (or who set up the connection, when it was automatic)."""
+    user = run.started_by or frappe.db.get_value("Tally Connection", run.connection, "owner")
+    if user and frappe.db.exists("User", {"name": user, "enabled": 1}):
+        frappe.get_doc({"doctype": "Notification Log", "for_user": user, "type": "Alert", "subject": f"Tally: {text}",
+                        "document_type": "Tally Run", "document_name": run.name}).insert(ignore_permissions=True)
 
 
 # ================================================================== sending to Tally
@@ -734,6 +744,10 @@ def build_entry(conn, log):
     ref = outward.tally_reference(doc)
     if ref:
         return {"final": ("Linked", f"Already in Tally as {ref} (Tally number on the document). Not sent again.")}
+    copy = next((t for t in duplicates.twins(doc) if duplicates.tally_number(conn.name, dt, t.name)), None)
+    if copy and "send anyway" not in (log.message or ""):
+        return {"final": ("Needs Review", f"{copy.name} has the same party, date and amount and is already in Tally as "
+                                          f"{duplicates.tally_number(conn.name, dt, copy.name)}. Not sent, to avoid a duplicate. Open {name} to remove one copy.")}
     v = outward.build_voucher(conn, doc)
     if v is None:
         return {"final": ("Skipped", "Internal stock entry; not kept in Tally")}

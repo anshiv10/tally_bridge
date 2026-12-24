@@ -5,7 +5,7 @@ import re
 import frappe
 from frappe.utils import cint
 
-from tally_bridge.tally import engine, outward, registry
+from tally_bridge.tally import duplicates, engine, outward, registry
 from tally_bridge.tally import xml_builder as x
 from tally_bridge.tally.client import TallyOffline, post_xml
 from tally_bridge.tally.constants import TO_ERP, TO_TALLY, VOUCHER_DOCTYPES
@@ -208,3 +208,55 @@ def send_now(doctype, name):
         frappe.throw("Match this period first (Tally Run, 'Match only').")
     engine.queue_out(conn, doctype, name, "Create", outward.data_type_of(doc), day=doc.posting_date)
     engine.dispatch(conn.name)
+
+
+# ------------------------------------------------------------------ the same entry twice
+@frappe.whitelist()
+def find_duplicate(doctype, name):
+    """For the question on the form: is this entry already there?"""
+    if doctype not in duplicates.SHAPE:
+        return None
+    doc = frappe.get_doc(doctype, name)
+    doc.check_permission("read")
+    conn = engine.connection(doc.company)
+    return duplicates.to_ask(conn.name, doc) if conn else None
+
+
+def _pair(doctype, name, other):
+    if doctype not in duplicates.SHAPE:
+        frappe.throw("Not possible for this kind of document.")
+    doc = frappe.get_doc(doctype, name)
+    conn = engine.connection(doc.company)
+    if not conn or other not in [t.name for t in duplicates.twins(doc)]:
+        frappe.throw("These two entries are not the same any more. Reload the page.")
+    return doc, conn
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_duplicate(doctype, name, keep):
+    """Removes one copy after a person chose it: a draft is deleted, a submitted document is cancelled. Normal permissions apply."""
+    doc, conn = _pair(doctype, name, keep)
+    doc.check_permission("cancel" if doc.docstatus == 1 else "delete")
+    mine, theirs = duplicates.live_link(conn.name, doctype, name), duplicates.live_link(conn.name, doctype, keep)
+    if mine and theirs:
+        frappe.throw(f"Both are separate vouchers in Tally ({mine.tally_name} and {theirs.tally_name}). Delete the extra one in TallyPrime first.")
+    if mine:  # the copy that stays takes over the Tally voucher, so Tally is not touched and nothing is pulled again
+        registry.attach(mine.name, doctype, keep, f"Kept instead of duplicate {name}")
+    before = frappe.flags.in_tally_sync
+    frappe.flags.in_tally_sync = bool(mine) or before
+    try:
+        if doc.docstatus == 1:
+            doc.cancel()
+        else:
+            frappe.delete_doc(doctype, name)
+    finally:
+        frappe.flags.in_tally_sync = before
+    frappe.get_doc(doctype, keep).add_comment("Info", f"Tally Bridge: duplicate {name} removed by {frappe.session.user}")
+    return "cancelled" if doc.docstatus == 2 else "deleted"
+
+
+@frappe.whitelist(methods=["POST"])
+def keep_both(doctype, name, other):
+    doc, _conn = _pair(doctype, name, other)
+    doc.check_permission("write")
+    doc.add_comment("Info", duplicates.KEEP + other)

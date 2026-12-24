@@ -636,6 +636,66 @@ class TestSync(unittest.TestCase):
         d = execute({**f, "view": "Differences"})[1]
         self.assertEqual([(x["issue"], x["tally_no"]) for x in d], [("Only in Tally", "INV/9")])
 
+    def test_52_same_entry_twice(self):
+        """One entry comes from Tally, a person types it again: ask, remove one copy, and Tally stays as it is."""
+        from tally_bridge.tally_bridge.report.tally_vs_erpnext.tally_vs_erpnext import execute
+
+        self.seed()
+        self.sale("1", net=200.0, day="20260505")
+        self.assertEqual(self.run_("Run").failed_count, 0)
+        pulled = frappe.db.get_value("Sales Invoice", {"company": CO})
+        typed = self.si(rate=105, submit=False)
+        ask = actions.find_duplicate("Sales Invoice", typed.name)
+        self.assertEqual((ask.name, ask.tally_no, ask.my_tally_no), (pulled, "INV/1", None))
+        view = lambda: execute({"connection": CO, "from_date": "2026-04-01", "to_date": "2027-03-31", "view": "Duplicates"})[1]
+        self.assertEqual([(r["where"], {r["first"], r["second"]}) for r in view()], [("ERPNext", {pulled, typed.name})])
+        # remove the one from Tally: the typed one takes over its voucher
+        self.assertEqual(actions.remove_duplicate("Sales Invoice", pulled, typed.name), "deleted")
+        self.assertEqual(registry.find(CO, "Voucher", erp=("Sales Invoice", typed.name)).tally_name, "INV/1")
+        self.assertIsNone(actions.find_duplicate("Sales Invoice", typed.name))
+        self.assertEqual(self.run_("Run").failed_count, 0)
+        self.assertEqual(frappe.db.count("Sales Invoice", {"company": CO, "docstatus": ["<", 2]}), 1, "not pulled a second time")
+        # a submitted copy is cancelled, never deleted
+        again = self.si(rate=105)
+        self.assertEqual(actions.remove_duplicate("Sales Invoice", again.name, typed.name), "cancelled")
+        self.assertEqual(frappe.db.get_value("Sales Invoice", again.name, "docstatus"), 2)
+        # really two sales
+        two = self.si(rate=105)
+        actions.keep_both("Sales Invoice", two.name, typed.name)
+        self.assertIsNone(actions.find_duplicate("Sales Invoice", typed.name))
+        self.assertRaises(frappe.ValidationError, actions.remove_duplicate, "Sales Invoice", two.name, typed.name)
+        self.assertFalse(view())
+
+    def test_53_typed_twice_in_tally(self):
+        from tally_bridge.tally_bridge.report.tally_vs_erpnext.tally_vs_erpnext import execute
+
+        self.seed()
+        self.sale("1")
+        self.sale("2")
+        self.run_("Run")
+        self.assertEqual(frappe.db.count("Sales Invoice", {"company": CO}), 2, "ERPNext shows what Tally has")
+        a, b = frappe.get_all("Sales Invoice", filters={"company": CO}, pluck="name", order_by="creation")
+        self.assertIsNone(actions.find_duplicate("Sales Invoice", b), "two vouchers in Tally: ERPNext does not decide")
+        self.assertRaises(frappe.ValidationError, actions.remove_duplicate, "Sales Invoice", b, a)
+        rows = execute({"connection": CO, "from_date": "2026-04-01", "to_date": "2027-03-31", "view": "Duplicates"})[1]
+        self.assertEqual(sorted(r["where"] for r in rows), ["ERPNext", "Tally"])
+        frappe.db.set_value("Tally Link", {"erp_name": b}, "status", "Deleted in Tally")  # the accountant removed it there
+        self.assertEqual(actions.find_duplicate("Sales Invoice", b).name, a)
+        self.assertEqual(actions.remove_duplicate("Sales Invoice", b, a), "deleted")
+        self.assertEqual(frappe.db.count("Tally Link", {"connection": CO, "kind": "Voucher", "status": "Deleted in Tally"}), 1)
+
+    def test_54_copy_is_not_sent_to_tally(self):
+        self.seed()
+        self.sale("1", net=200.0, day="20260505")
+        self.run_("Run")
+        self.run_("Match")
+        n = len(self.t.vouchers)
+        typed = self.si(rate=105)
+        r = self.run_("Run", "ERPNext to Tally", ticks=("sales",))
+        self.assertEqual(len(self.t.vouchers), n)
+        self.assertEqual([(x.status, x.reference_name) for x in self.logs(r)], [("Needs Review", typed.name)])
+        self.assertTrue(frappe.db.exists("Notification Log", {"document_name": r.name}))
+
     def test_60_import_reply(self):
         r = parse_import_response("<RESPONSE><LINEERROR>Group 'X' does not exist!</LINEERROR><CREATED>0</CREATED><ERRORS>1</ERRORS></RESPONSE>")
         self.assertTrue(r["bad"])
