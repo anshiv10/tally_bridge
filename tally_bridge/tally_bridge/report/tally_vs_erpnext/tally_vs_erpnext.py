@@ -3,7 +3,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 
-from tally_bridge.tally import duplicates
+from tally_bridge.tally import details, duplicates
 from tally_bridge.tally.constants import VOUCHERS
 
 ERP = {
@@ -18,6 +18,8 @@ def execute(filters=None):
 	f = frappe._dict(filters or {})
 	if f.view == "Duplicates":
 		return same_twice(f)
+	if f.view in ("All Tally entries", "Items and ledgers"):
+		return what_tally_sent(f)
 	tally = frappe.get_all("Tally Link", filters={"connection": f.connection, "kind": "Voucher", "voucher_date": ["between", [f.from_date, f.to_date]],
 		"is_cancelled": 0, "status": ["!=", "Deleted in Tally"], "base_type": ["in", VOUCHERS]},
 		fields=["tally_name", "base_type", "voucher_date", "party", "amount", "erp_doctype", "erp_name"], limit_page_length=0)
@@ -29,6 +31,29 @@ def execute(filters=None):
 			if r.name not in hidden:
 				erp[(dt, r.name)] = r
 	return differences(tally, erp) if f.view == "Differences" else summary(tally, erp, f)
+
+
+def what_tally_sent(f):
+	rows = details.entries(f.connection, f.from_date, f.to_date)
+	text = _("{0} entries from Tally, exactly as they were read.").format(len(rows))
+	missing = sum(1 for r in rows if r.data is None)
+	if missing:
+		text += " " + _("For {0} of them the items and ledgers are not kept any more; open the ERPNext document instead.").format(missing)
+	head = [
+		{"fieldname": "kind", "label": _("Type"), "width": 95}, {"fieldname": "date", "label": _("Date"), "fieldtype": "Date", "width": 100},
+		{"fieldname": "tally_no", "label": _("Tally No"), "width": 150}, {"fieldname": "party", "label": _("Party"), "width": 190}]
+	total = {"fieldname": "amount", "label": _("Entry Amount"), "fieldtype": "Currency", "width": 120}
+	if f.view == "All Tally entries":
+		return [*head, total, {"fieldname": "items", "label": _("Items"), "width": 280}, {"fieldname": "ledgers", "label": _("Other ledgers"), "width": 320},
+			{"fieldname": "narration", "label": _("Narration"), "width": 220}, {"fieldname": "reference", "label": _("Reference"), "width": 120},
+			{"fieldname": "state", "label": _("State"), "width": 110}, {"fieldname": "voucher_type", "label": _("Tally Voucher Type"), "width": 140},
+			{"fieldname": "status", "label": _("Status"), "width": 110}, {"fieldname": "erp_doctype", "label": _("ERPNext Type"), "width": 115},
+			{"fieldname": "erp_name", "label": _("ERPNext No"), "fieldtype": "Dynamic Link", "options": "erp_doctype", "width": 150}], details.one_line_each(rows), text
+	return [*head, {"fieldname": "line", "label": _("Line"), "width": 75}, {"fieldname": "name", "label": _("Item / Ledger"), "width": 220},
+		{"fieldname": "qty", "label": _("Qty"), "fieldtype": "Float", "width": 75}, {"fieldname": "unit", "label": _("Unit"), "width": 65},
+		{"fieldname": "rate", "label": _("Rate"), "fieldtype": "Currency", "width": 100}, {"fieldname": "debit", "label": _("Debit"), "fieldtype": "Currency", "width": 115},
+		{"fieldname": "credit", "label": _("Credit"), "fieldtype": "Currency", "width": 115}, {"fieldname": "ledger", "label": _("Ledger"), "width": 160},
+		{"fieldname": "bill", "label": _("Bill"), "width": 140}, {"fieldname": "batch", "label": _("Batch"), "width": 110}], details.every_line(rows), text
 
 
 def same_twice(f):

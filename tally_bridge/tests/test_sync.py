@@ -696,6 +696,25 @@ class TestSync(unittest.TestCase):
         self.assertEqual([(x.status, x.reference_name) for x in self.logs(r)], [("Needs Review", typed.name)])
         self.assertTrue(frappe.db.exists("Notification Log", {"document_name": r.name}))
 
+    def test_55_everything_tally_sent_can_be_seen(self):
+        from tally_bridge.tally_bridge.report.tally_vs_erpnext.tally_vs_erpnext import execute
+
+        self.seed()
+        self.sale("1", courier=120)
+        self.t.add_voucher("Receipt", "R1", "20260412", "TB Asha", [("TB Asha", -1170.0, (("INV/1", "Agst Ref", -1170.0),)), ("TB HDFC Bank", 1170.0)])
+        view = lambda v: execute({"connection": CO, "from_date": "2026-04-01", "to_date": "2027-03-31", "view": v})
+        for action in ("Match", "Run"):  # nothing in ERPNext yet, then everything
+            self.run_(action)
+            sale, receipt = view("All Tally entries")[1]
+            self.assertEqual((sale["tally_no"], sale["amount"], sale["items"]), ("INV/1", 1170.0, "TB Lavir 150 x 3"))
+            self.assertIn("TB Courier 120.00 Cr", sale["ledgers"])
+            self.assertEqual((receipt["kind"], receipt["ledgers"]), ("Receipt", "TB HDFC Bank 1,170.00 Dr"))
+            self.assertEqual(bool(sale["erp_name"]), action == "Run")
+            lines = view("Items and ledgers")[1]
+            for no in ("INV/1", "R1"):
+                self.assertEqual(flt(sum(x["debit"] - x["credit"] for x in lines if x["tally_no"] == no), 2), 0, "debit equals credit")
+            self.assertEqual(sum(x["line"] == "Item" for x in lines), 1)
+
     def test_60_import_reply(self):
         r = parse_import_response("<RESPONSE><LINEERROR>Group 'X' does not exist!</LINEERROR><CREATED>0</CREATED><ERRORS>1</ERRORS></RESPONSE>")
         self.assertTrue(r["bad"])
